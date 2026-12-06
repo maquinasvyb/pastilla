@@ -1,0 +1,10 @@
+HORA DE MIS PASTILLAS - APP PARA ANDROID
+
+Archivos de este paquete (todos sueltos, sin carpetas):
+  index.html, native-src.js, permisos.py, package.json,
+  capacitor.config.json, armar-apk.yml, LEEME.txt
+
+Los 6 primeros se suben con "elige tus archivos" en GitHub.
+El archivo armar-apk.yml NO se sube: su texto se copia y se pega en
+un archivo nuevo llamado  .github/workflows/armar-apk.yml
+(GitHub -> Add file -> Create new file).

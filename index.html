@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hora de mis pastillas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ed;color:#172e25;font:18px system-ui,sans-serif}
+header{background:#193e32;color:#fff;padding:30px 20px}
+header div,main{max-width:660px;margin:auto}
+h1{font-size:clamp(32px,8vw,46px);line-height:1.1;margin:0 0 10px;letter-spacing:-.035em}
+p{margin:8px 0}main{padding:20px}
+section{background:white;border:1px solid #d3dcd1;border-radius:18px;padding:20px;margin-bottom:16px}
+h2{font-size:25px;margin:0 0 8px}
+button,input{font:inherit}
+button{cursor:pointer;border:1px solid #315648;border-radius:10px;background:#fff;color:#193e32;min-height:52px;padding:10px 15px;font-weight:700}
+button.primary{background:#185440;border-color:#185440;color:white}
+button:focus-visible,input:focus-visible{outline:3px solid #a44e0c;outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#add{width:100%;font-size:21px;margin-top:14px}
+.time{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;margin:0}
+.name{font-size:23px;font-weight:700;overflow-wrap:anywhere}
+.status{color:#39594c}
+.hint{color:#41594e;font-size:16px}
+dialog{width:min(92%,480px);border:1px solid #abbcad;border-radius:18px;padding:20px;color:inherit;max-height:90vh}
+button[hidden],img[hidden]{display:none}
+#photoPreview{display:block;max-height:130px;max-width:100%;margin-top:12px;border-radius:8px}
+#photoPreview[hidden]{display:none}
+#photoChoices button{display:block;margin-top:6px;text-align:left;width:100%}
+a.wa{display:inline-flex;align-items:center;min-height:52px;padding:10px 15px;border:1px solid #1f7a4d;border-radius:10px;background:#e8f5ec;color:#145c36;font-weight:700;text-decoration:none}
+.late{color:#a4210c;font-weight:700}
+section.lateCard{border:2px solid #b3261e}
+#summary{font-weight:700;font-size:20px}
+dialog::backdrop{background:#152a23b0}
+select{flex:1;min-height:50px;font-size:22px;border:1px solid #547167;border-radius:8px;padding:8px 12px;color:inherit;background:#fff}
+label{display:block;margin-top:14px;font-weight:700}
+input{display:block;width:100%;margin-top:6px;min-height:50px;border:1px solid #547167;border-radius:8px;padding:8px 12px;color:inherit;background:#fff}
+</style>
+<header><div><h1>Hora de mis pastillas</h1><p id="date"></p><p id="clock" style="font-size:34px;font-weight:800;margin:6px 0 0"></p></div></header>
+<main>
+<section><h2>Horarios de hoy</h2><p id="summary" aria-live="polite"></p><p id="status" class="hint" role="status"></p><button type="button" id="add" class="primary">＋ Agregar horario</button></section>
+<div id="list"></div>
+<section><button type="button" id="stockOpen">Pastillas que quedan</button> <button type="button" id="test">🔔 Probar alarma</button> <button type="button" id="helpOpen">🛠 Si no suena</button> <button type="button" id="permBtn" hidden>⚙ Permisos de alarma</button> <button type="button" id="contactOpen">📲 Familiar a quien avisar</button><p class="hint" id="bottomHint">Para que suene, dejá esta página abierta con la pantalla encendida y el celular cargando. Con el celular bloqueado no puede sonar: en cada pastilla tocá «⏰ Alarma en el Reloj».</p></section>
+</main>
+<dialog id="editor">
+<form id="form">
+<h2 id="formTitle">Agregar horario diario</h2>
+<div class="actions">
+<button type="button" id="cameraButton">📷 Sacar foto</button>
+<button type="button" id="galleryButton">Elegir foto</button>
+</div>
+<input type="file" id="cameraFile" accept="image/*" capture="environment" hidden style="display:none">
+<input type="file" id="galleryFile" accept="image/*" hidden style="display:none">
+<div id="live" hidden><video id="video" autoplay playsinline muted style="width:100%;border-radius:8px;margin-top:12px;background:#000"></video><div class="actions"><button type="button" id="snap" class="primary">📸 Sacar la foto</button><button type="button" id="closeCam">Cerrar cámara</button></div></div>
+<img id="photoPreview" alt="Foto del envase elegida" hidden>
+<p id="photoStatus" class="hint" role="status"></p>
+<div id="photoChoices"></div>
+<label>Nombre de la pastilla<input id="name" required maxlength="100" autocomplete="off"></label>
+<p style="margin:14px 0 0;font-weight:700">Hora de todos los días (formato 24 h)</p>
+<div style="display:flex;gap:10px;align-items:center;margin-top:6px"><select id="timeH" required aria-label="Hora"></select><b style="font-size:26px">:</b><select id="timeM" required aria-label="Minutos"></select></div>
+<label>Pastillas por toma<input id="dose" type="number" min="0.001" step="any" inputmode="decimal" value="1" required></label>
+<div class="actions"><button class="primary">Guardar horario</button><button type="button" id="cancel">Cancelar</button><button type="button" id="remove" hidden>Eliminar</button></div>
+</form>
+</dialog>
+<dialog id="contactDialog">
+<h2>Familiar a quien avisar</h2>
+<p class="hint">Cuando tomes (o no tomes) una pastilla, vas a ver un botón para avisarle por WhatsApp. Se abre el chat con el mensaje escrito y solo tenés que enviarlo. Los datos quedan solo en este celular.</p>
+<label>Nombre<input id="contactName" maxlength="40" autocomplete="off" placeholder="Ej.: Laura"></label>
+<label>WhatsApp (código de área y número, sin 0 ni 15)<input id="contactPhone" type="tel" inputmode="tel" maxlength="20" placeholder="Ej.: 11 2345 6789"></label>
+<p class="hint" id="contactStatus" role="status"></p>
+<div class="actions"><button type="button" id="contactSave" class="primary">Guardar</button><button type="button" id="contactCancel">Cancelar</button><button type="button" id="contactRemove" hidden>Quitar</button></div>
+</dialog>
+<dialog id="helpDialog">
+<h2>Si no suena o no habla</h2>
+<ol style="padding-left:22px;line-height:1.5">
+<li><b>Volumen.</b> Subí el volumen de <b>multimedia</b> con los botones del costado mientras suena la prueba. Sin modo silencio ni «No molestar».</li>
+<li><b>Activar el sonido.</b> Tocá cualquier parte de la pantalla. Arriba tiene que decir «🔔 Sonido listo».</li>
+<li><b>Pantalla encendida.</b> Dejá el celular cargando con esta página abierta. En <b>Ajustes → Pantalla → Suspensión</b> poné el tiempo más largo. Si tenés Opciones de desarrollador, activá <b>Mantener activo</b>.</li>
+<li><b>Ver si está despierta.</b> El reloj grande de arriba tiene que avanzar. Si está clavado, el celular durmió la página.</li>
+<li><b>Voz.</b> En <b>Ajustes → Ajustes adicionales → Accesibilidad → Salida de texto a voz</b> elegí «Servicios de voz de Google» en español y tocá <b>Escuchar un ejemplo</b>. Si ahí no habla, la app tampoco.</li>
+<li><b>Respaldo que suena bloqueado.</b> En cada pastilla tocá <b>⏰ Alarma en el Reloj</b> y creala en el Reloj con <b>Repetir: todos los días</b>. En <b>Ajustes → Aplicaciones → Reloj → Batería</b> dejala en <b>Sin restricciones</b>.</li>
+</ol>
+<div class="actions"><button type="button" id="helpTest" class="primary">🔔 Probar alarma</button><button type="button" id="helpClose">Cerrar</button></div>
+</dialog>
+<dialog id="alarmDialog">
+<h2>Poné esta alarma en el Reloj</h2>
+<p class="name" id="alarmInfo"></p>
+<p><b>1.</b> Abrí la app <b>Reloj</b> del celular.<br><b>2.</b> Tocá <b>Alarma → +</b> y poné esa hora.<br><b>3.</b> En <b>Etiqueta</b> escribí el nombre.<br><b>4.</b> Marcá <b>Repetir: todos los días</b> y guardá.</p>
+<p class="hint">Esa alarma suena aunque el celular esté bloqueado.</p>
+<div class="actions"><button type="button" id="alarmClose" class="primary">Listo</button></div>
+</dialog>
+<dialog id="notice">
+<h2 id="noticeTitle">Hora de tu pastilla</h2>
+<p class="name" id="noticeName"></p>
+<p id="noticeStatus" aria-live="polite"></p>
+<div class="actions"><button type="button" id="taken" class="primary">Ya la tomé</button><button type="button" id="quiet">Recordarme en 10 minutos</button></div>
+</dialog>
+<dialog id="confirm">
+<h2>¿Ya la tomaste?</h2><p id="confirmName"></p>
+<div class="actions"><button type="button" id="yes" class="primary">Sí, ya la tomé</button><button type="button" id="back">Volver</button></div>
+</dialog>
+<dialog id="stockDialog">
+<h2>Pastillas que quedan</h2>
+<div id="stockList"></div>
+<div class="actions"><button type="button" id="stockClose">Cerrar</button></div>
+</dialog>
+<dialog id="lowDialog">
+<h2>Quedan pocas pastillas</h2><p id="lowText"></p>
+<button type="button" id="lowClose" class="primary">Entendido</button>
+</dialog>
+<script src="native.js"></script>
+<script>
+const NATIVE=!!(window.PillNative&&window.PillNative.isNative)
+let nativeState='Activando alarmas del celular…'
+let nativeNote=''
+let lastSig=''
+'use strict'
+const $=id=>document.getElementById(id)
+const key='hora-de-mis-pastillas-html-v1'
+let list=[], stocks=Object.create(null)
+try {
+  const saved=JSON.parse(localStorage.getItem(key)||'[]')
+  list=Array.isArray(saved)?saved:saved.list
+  if(!Array.isArray(saved))Object.assign(stocks,saved.stocks)
+} catch {}
+let editing=null, confirming=null, current=null, queue=[], audio=null, ringing=null, demo=false
+const pad=n=>String(n).padStart(2,'0')
+const dateKey=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+const today=()=>dateKey(new Date())
+const fmt=d=>pad(d.getHours())+':'+pad(d.getMinutes())
+const nid=item=>(Math.abs(Math.floor(item.id))%2000000000)+1
+async function ensureNotifications(){
+  const LN=window.PillNative.LocalNotifications
+  let perm=await LN.checkPermissions()
+  if(perm.display!=='granted')perm=await LN.requestPermissions()
+  if(perm.display!=='granted')return false
+  try {await LN.createChannel({id:'pastillas',name:'Pastillas',description:'Aviso de la hora de tus pastillas',importance:5,visibility:1,vibration:true,lights:true})} catch {}
+  return true
+}
+async function syncAlarms(){
+  if(!NATIVE)return
+  const sig=JSON.stringify(list.map(i=>[i.id,i.name,i.time,i.dose]))
+  if(sig===lastSig)return
+  try {
+    const LN=window.PillNative.LocalNotifications
+    if(!await ensureNotifications()){nativeState='⚠ Falta el permiso de notificaciones. Tocá «Permisos de alarma».';updateStatus();return}
+    const pending=await LN.getPending()
+    const old=(pending.notifications||[]).filter(n=>n.id!==2100000000).map(n=>({id:n.id}))
+    if(old.length)await LN.cancel({notifications:old})
+    if(list.length){
+      await LN.schedule({notifications:list.map(item=>{
+        const [h,m]=item.time.split(':').map(Number)
+        return {id:nid(item),title:'💊 Hora de tu pastilla',body:item.name+' · '+item.time,channelId:'pastillas',autoCancel:true,schedule:{on:{hour:h,minute:m},allowWhileIdle:true}}
+      })})
+    }
+    lastSig=sig
+    nativeState='⏰ Alarmas del celular activadas: '+list.length
+    try {
+      const ex=await LN.checkExactNotificationSetting()
+      if(ex.exact_alarm&&ex.exact_alarm!=='granted')nativeState='⚠ Falta permitir «Alarmas y recordatorios». Tocá «Permisos de alarma».'
+    } catch {}
+  } catch(e) {
+    nativeState='⚠ No se pudieron programar las alarmas: '+(e&&e.message||e)
+  }
+  updateStatus()
+}
+async function nativeTest(){
+  try {
+    const LN=window.PillNative.LocalNotifications
+    if(!await ensureNotifications()){nativeNote='⚠ Falta el permiso de notificaciones.';updateStatus();return}
+    await LN.schedule({notifications:[{id:2100000000,title:'🔔 Prueba de alarma',body:'Si lo oís, las alarmas funcionan.',channelId:'pastillas',schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]})
+    nativeNote='🔔 Prueba en 10 segundos: bloqueá el celular y esperá.'
+  } catch(e) {
+    nativeNote='⚠ No se pudo hacer la prueba: '+(e&&e.message||e)
+  }
+  updateStatus()
+  setTimeout(()=>{nativeNote='';updateStatus()},30000)
+}
+function save(){
+  try {localStorage.setItem(key,JSON.stringify({list,stocks}))} catch {}
+  render()
+  syncAlarms()
+}
+function make(tag,content,cls){
+  const node=document.createElement(tag)
+  node.textContent=content
+  if(cls)node.className=cls
+  return node
+}
+function button(label,action,primary=false){
+  const node=make('button',label,primary?'primary':'')
+  node.type='button'
+  node.onclick=action
+  return node
+}
+const contactKey='hora-de-mis-pastillas-whatsapp'
+let contact=null
+try {const c=JSON.parse(localStorage.getItem(contactKey)||'null'); if(c&&c.phone)contact=c} catch {}
+function waPhone(raw){
+  let d=String(raw).replace(/\D/g,'')
+  if(!d)return ''
+  d=d.replace(/^00/,'')
+  if(d.startsWith('54')){ if(!d.startsWith('549'))d='549'+d.slice(2) }
+  else d='549'+d.replace(/^0/,'')
+  return d.length>=12&&d.length<=14?d:''
+}
+function waLink(label,text){
+  const a=make('a',label,'wa')
+  a.href='https://wa.me/'+contact.phone+'?text='+encodeURIComponent(text)
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  return a
+}
+let lastLate=''
+const isLate=(item,day,now)=>item.taken!==day&&item.time<fmt(now)
+const lateSig=()=>{const now=new Date(),day=dateKey(now);return list.filter(i=>isLate(i,day,now)).map(i=>i.id).join()}
+function render(){
+  const day=today(), now=new Date()
+  $('date').textContent=new Intl.DateTimeFormat('es-AR',{dateStyle:'full'}).format(now)
+  const total=list.length, taken=list.filter(i=>i.taken===day).length
+  const late=list.filter(i=>isLate(i,day,now)).length
+  $('summary').textContent=!total?'Agregá una pastilla y la hora en que la tomás.':taken===total?'¡Listo por hoy! '+taken+' de '+total+' tomadas ✓':'Hoy: '+taken+' de '+total+' tomadas'+(late?' · ⚠ '+late+(late===1?' atrasada':' atrasadas'):'')
+  $('summary').className=late?'late':''
+  lastLate=lateSig()
+  $('list').replaceChildren()
+  for(const item of [...list].sort((a,b)=>a.time.localeCompare(b.time))){
+    const done=item.taken===day, overdue=isLate(item,day,now)
+    const card=make('section','',overdue?'lateCard':'')
+    const actions=make('div','','actions')
+    if(!done) actions.append(button('Ya la tomé',()=>confirmTaken(item),true))
+    if(contact){
+      const who=contact.name?' a '+contact.name:''
+      if(done) actions.append(waLink('📲 Avisar'+who+' que la tomé','Ya tomé '+item.name+' ('+item.time+').'))
+      else if(overdue) actions.append(waLink('📲 Avisar'+who+' que no la tomé','Todavía no tomé '+item.name+' de las '+item.time+'.'))
+    }
+    if(done) actions.append(button('Deshacer',()=>undoTaken(item)))
+    if(!NATIVE)actions.append(button('⏰ Alarma en el Reloj',()=>openAlarm(item)))
+    actions.append(button('Editar horario',()=>edit(item)))
+    const dose=item.dose??1
+    card.append(make('p',item.time,'time'),make('h2',item.name,'name'),make('p',units(dose)+(dose===1?' pastilla':' pastillas'),'hint'),make('p',done?'✓ Tomada hoy':overdue?'⚠ Atrasada: tenías que tomarla a las '+item.time:'Pendiente',overdue?'status late':'status'))
+    const key=stockKey(item.name), stock=stocks[key]
+    if(stock){
+      const group=list.filter(e=>stockKey(e.name)===key)
+      const low=stock.count<=round(stock.days*daily(group))
+      card.append(make('p',(low?'⚠ ':'')+stockText(stock,group),low?'hint late':'hint'))
+    }
+    card.append(actions)
+    $('list').append(card)
+  }
+}
+function openAlarm(item){
+  $('alarmInfo').textContent=item.time+' · '+item.name
+  $('alarmDialog').showModal()
+}
+for(const [id,max] of [['timeH',24],['timeM',60]]){
+  const sel=$(id)
+  sel.append(new Option('--',''))
+  for(let n=0;n<max;n++)sel.append(new Option(String(n).padStart(2,'0'),String(n).padStart(2,'0')))
+}
+function edit(item){
+  resetPhoto()
+  editing=item?.id??null
+  $('formTitle').textContent=item?'Editar horario diario':'Agregar horario diario'
+  $('name').value=item?.name??''
+  const [th,tm]=(item?.time??':').split(':')
+  $('timeH').value=th
+  $('timeM').value=tm
+  $('dose').value=item?.dose??1
+  $('remove').hidden=!item
+  removeArmed=false
+  $('remove').textContent='Eliminar'
+  $('editor').showModal()
+}
+$('helpOpen').onclick=()=>$('helpDialog').showModal()
+$('helpClose').onclick=()=>$('helpDialog').close()
+$('helpTest').onclick=()=>{$('helpDialog').close();$('test').click()}
+$('alarmClose').onclick=()=>$('alarmDialog').close()
+$('add').onclick=()=>edit(null)
+$('cancel').onclick=()=>$('editor').close()
+let removeArmed=false
+$('remove').onclick=()=>{
+  if(!removeArmed){removeArmed=true;$('remove').textContent='Tocá otra vez para eliminar';return}
+  list=list.filter(item=>item.id!==editing)
+  $('editor').close()
+  save()
+}
+$('form').onsubmit=event=>{
+  event.preventDefault()
+  const name=$('name').value.trim(), time=$('timeH').value+':'+$('timeM').value, dose=$('dose').valueAsNumber
+  if(!name||!$('timeH').value||!$('timeM').value||!(dose>0))return
+  if($('photoStatus').dataset.suggested==='yes'){
+    $('photoStatus').dataset.suggested='checked'
+    $('photoStatus').textContent='¿El nombre coincide con el que figura en el envase? Si es así, tocá «Guardar horario» otra vez.'
+    return
+  }
+  const item=list.find(item=>item.id===editing)
+  if(item){
+    if(item.time!==time){delete item.alerted;delete item.snooze}
+    if(stockKey(item.name)!==stockKey(name) && stocks[stockKey(item.name)] && !stocks[stockKey(name)] && !list.some(other=>other!==item&&stockKey(other.name)===stockKey(item.name))) {
+      stocks[stockKey(name)]=stocks[stockKey(item.name)]
+      delete stocks[stockKey(item.name)]
+    }
+    item.name=name
+    item.time=time
+    item.dose=dose
+    if(time<=fmt(new Date()))item.alerted=today()
+  } else list.push({id:Date.now(),name,time,dose,alerted:time<=fmt(new Date())?today():undefined})
+  $('editor').close()
+  save()
+}
+let photoRun=0, photoUrl='', ocrScript=null
+function resetPhoto(){
+  photoRun++
+  stopCam()
+  if(photoUrl)URL.revokeObjectURL(photoUrl)
+  photoUrl=''
+  $('photoPreview').removeAttribute('src')
+  $('photoPreview').hidden=true
+  $('photoStatus').textContent=''
+  delete $('photoStatus').dataset.suggested
+  $('photoChoices').replaceChildren()
+}
+function loadOcr(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract)
+  if(!ocrScript){
+    ocrScript=new Promise((resolve,reject)=>{
+      const script=document.createElement('script')
+      script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
+      script.onload=()=>resolve(window.Tesseract)
+      script.onerror=()=>{script.remove();ocrScript=null;reject(new Error('OCR no disponible'))}
+      document.head.append(script)
+    })
+  }
+  return ocrScript
+}
+function candidates(data){
+  const lines=data.lines?.length?data.lines:data.text.split('\n').map(text=>({text}))
+  const seen=new Set(), options=[]
+  for(const line of lines){
+    const value=line.text.replace(/^\W+|\s+$/g,'').trim()
+    const name=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    if(value.length<3||value.length>65||!/[a-z]{3}/.test(name)||seen.has(name))continue
+    if(/^\d+\s*(?:comprimidos?|capsulas?|tabletas?|pastillas?|unidades?)\b/.test(name))continue
+    if(/^(?:lote|vence|vencimiento|laboratorios?|industria|venta|contiene|via|uso|prospecto|conservar|mantener|registro|anmat|elaborado|comprimidos?|capsulas?|mg\b|ml\b|cada\b|leer\b)/.test(name))continue
+    seen.add(name)
+    options.push({value,height:line.bbox?line.bbox.y1-line.bbox.y0:0})
+  }
+  return options.sort((a,b)=>b.height-a.height).slice(0,4).map(item=>item.value)
+}
+async function readPhoto(file){
+  resetPhoto()
+  if(!file)return
+  const run=photoRun
+  photoUrl=URL.createObjectURL(file)
+  $('photoPreview').src=photoUrl
+  $('photoPreview').hidden=false
+  $('photoStatus').textContent='Leyendo el frente del envase…'
+  let worker
+  try {
+    const library=await loadOcr()
+    if(run!==photoRun)return
+    worker=await library.createWorker('spa',1,{errorHandler:()=>{}})
+    if(run!==photoRun)return
+    const {data}=await worker.recognize(file)
+    if(run!==photoRun)return
+    const choices=candidates(data)
+    if(!choices.length){
+      $('photoStatus').textContent='No encontré un nombre legible. Probá con otra foto o escribilo.'
+      return
+    }
+    const use=value=>{
+      $('name').value=value
+      $('photoStatus').dataset.suggested='yes'
+      $('photoStatus').textContent='Compará el nombre con el envase. Podés corregirlo antes de guardar.'
+    }
+    for(const choice of choices)$('photoChoices').append(button(choice,()=>use(choice)))
+    if(!$('name').value.trim() && data.confidence>=70) use(choices[0])
+    else $('photoStatus').textContent='Elegí el texto que coincide con el envase o escribí el nombre.'
+  } catch {
+    if(run===photoRun)$('photoStatus').textContent='No pude leer la foto. Revisá la conexión, probá otra imagen o escribí el nombre.'
+  } finally {
+    if(worker)await worker.terminate().catch(()=>{})
+  }
+}
+let stream=null
+function stopCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('video').srcObject=null
+  $('live').hidden=true
+}
+$('cameraButton').onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia){$('cameraFile').click();return}
+  resetPhoto()
+  try {
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false})
+    $('video').srcObject=stream
+    $('live').hidden=false
+    $('photoStatus').textContent='Apuntá al frente del envase y tocá «Sacar la foto».'
+  } catch {
+    $('cameraFile').click()
+  }
+}
+$('snap').onclick=()=>{
+  const v=$('video')
+  if(!v.videoWidth)return
+  const c=document.createElement('canvas')
+  c.width=v.videoWidth;c.height=v.videoHeight
+  c.getContext('2d').drawImage(v,0,0)
+  c.toBlob(b=>{stopCam();if(b)readPhoto(new File([b],'envase.jpg',{type:'image/jpeg'}))},'image/jpeg',.92)
+}
+$('closeCam').onclick=()=>{stopCam();$('photoStatus').textContent=''}
+$('galleryButton').onclick=()=>$('galleryFile').click()
+for(const id of ['cameraFile','galleryFile']) $(id).onchange=event=>{
+  const input=event.target
+  const file=input.files[0]
+  input.value=''
+  if(file)readPhoto(file)
+}
+$('editor').addEventListener('close',resetPhoto)
+const stockKey=name=>name.trim().replace(/\s+/g,' ').toLocaleLowerCase('es-AR')
+const units=n=>new Intl.NumberFormat('es-AR',{maximumFractionDigits:3}).format(n)
+const round=n=>Math.round(n*1000)/1000
+function daily(group){
+  return round(group.reduce((sum,item)=>sum+(item.dose??1),0))
+}
+function stockText(stock,group){
+  const days=Math.floor(stock.count/daily(group)+1e-9)
+  return 'Quedan '+units(stock.count)+' · '+(days===1?'1 día completo':days+' días completos')
+}
+function markTaken(item){
+  if(item.taken===today())return null
+  item.taken=today()
+  delete item.snooze
+  item.used=0
+  const key=stockKey(item.name)
+  const stock=stocks[key]
+  let warning=null
+  if(stock){
+    const group=list.filter(entry=>stockKey(entry.name)===key)
+    const before=stock.count
+    stock.count=round(Math.max(0,stock.count-(item.dose??1)))
+    item.used=round(before-stock.count)
+    const low=stock.count<=round(stock.days*daily(group))
+    if(low && !stock.warned){
+      stock.warned=true
+      warning=item.name+' · '+stockText(stock,group)
+    }
+  }
+  save()
+  return warning
+}
+function undoTaken(item){
+  if(item.taken!==today())return
+  delete item.taken
+  const key=stockKey(item.name), stock=stocks[key]
+  if(stock&&item.used){
+    stock.count=round(stock.count+item.used)
+    const group=list.filter(e=>stockKey(e.name)===key)
+    stock.warned=stock.count<=round(stock.days*daily(group))
+  }
+  delete item.used
+  save()
+}
+function showLow(warning){
+  if(!warning)return
+  $('lowText').textContent=warning
+  $('lowDialog').showModal()
+  tone()
+}
+function numeric(label,value,min,step,required=true){
+  const field=make('label',label)
+  const input=document.createElement('input')
+  Object.assign(input,{type:'number',min,step,required,value})
+  field.append(input)
+  return [field,input]
+}
+function renderStock(){
+  const holder=$('stockList')
+  holder.replaceChildren()
+  const groups=new Map()
+  for(const item of list){
+    const key=stockKey(item.name)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(item)
+  }
+  if(!groups.size)holder.append(make('p','Primero agregá un horario.'))
+  for(const [key,group] of groups){
+    const stock=stocks[key]
+    const form=document.createElement('form')
+    const card=make('section','')
+    const [countLabel,count]=numeric('Cantidad que queda',stock?.count??'',0,.001)
+    const [daysLabel,days]=numeric('Avisar con esta cantidad de días',stock?.days??3,1,1)
+    card.append(make('h3',group[0].name))
+    if(stock)card.append(make('p',stockText(stock,group),'status'))
+    card.append(countLabel,daysLabel)
+    const doses=group.map(item=>{
+      const [label,input]=numeric('Pastillas por toma a las '+item.time,item.dose??1,.001,.001)
+      card.append(label)
+      return [item,input]
+    })
+    const [addLabel,add]=numeric('Cantidad a sumar si compraste más','',0,.001,false)
+    card.append(addLabel)
+    const submit=make('button','Guardar cantidad','primary')
+    submit.style.marginTop='12px'
+    card.append(submit)
+    form.append(card)
+    form.onsubmit=event=>{
+      event.preventDefault()
+      for(const [item,input] of doses)item.dose=input.valueAsNumber
+      const entry={count:round(count.valueAsNumber+(add.valueAsNumber||0)),days:days.valueAsNumber,warned:false}
+      stocks[key]=entry
+      const low=entry.count<=round(entry.days*daily(group))
+      entry.warned=low
+      save()
+      renderStock()
+      if(low)showLow(group[0].name+' · '+stockText(entry,group))
+    }
+    holder.append(form)
+  }
+}
+$('stockOpen').onclick=()=>{renderStock();$('stockDialog').showModal()}
+$('stockClose').onclick=()=>$('stockDialog').close()
+$('lowClose').onclick=()=>$('lowDialog').close()
+function confirmTaken(item){
+  confirming=item
+  $('confirmName').textContent=item.time+' · '+item.name
+  $('confirm').showModal()
+}
+$('back').onclick=()=>$('confirm').close()
+$('yes').onclick=()=>{const warning=markTaken(confirming);$('confirm').close();showLow(warning)}
+function tone(){
+  if(!audio || audio.state!=='running')return
+  for(const [i,hz] of [660,880,660].entries()){
+    const start=audio.currentTime+i*.29
+    const osc=audio.createOscillator(), gain=audio.createGain()
+    osc.frequency.value=hz
+    gain.gain.setValueAtTime(.12,start)
+    gain.gain.exponentialRampToValueAtTime(.001,start+.22)
+    osc.connect(gain).connect(audio.destination)
+    osc.start(start);osc.stop(start+.23)
+  }
+}
+let keepUtterance=null
+try {speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>speechSynthesis.getVoices())} catch {}
+function speak(text){
+  try {
+    const synth=window.speechSynthesis
+    if(!synth)return
+    synth.cancel()
+    setTimeout(()=>{
+      try {
+        synth.resume()
+        const u=new SpeechSynthesisUtterance(text)
+        const voices=synth.getVoices()
+        const voice=['es-AR','es-419','es-US','es-MX','es'].map(l=>voices.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(l.toLowerCase()))).find(Boolean)
+        if(voice){u.voice=voice;u.lang=voice.lang}else u.lang='es-AR'
+        u.volume=1
+        keepUtterance=u
+        u.onend=u.onerror=()=>{keepUtterance=null}
+        synth.speak(u)
+      } catch {}
+    },400)
+  } catch {}
+}
+function cue(item,isDemo,n){
+  tone()
+  try {navigator.vibrate?.([400,150,400,150,400])} catch {}
+  if(n%2===0){
+    speak(isDemo?'Prueba de alarma':'Hora de tomar '+item.name)
+  }
+  if(n===0 && document.hidden && 'Notification' in window && Notification.permission==='granted'){
+    try {new Notification(isDemo?'Prueba de alarma':'Hora de tu pastilla',{body:isDemo?'':item.time+' · '+item.name,requireInteraction:true})} catch {}
+  }
+}
+function showAlert(item,isDemo=false){
+  try {audio?.resume()} catch {}
+  current=item;demo=isDemo
+  $('noticeTitle').textContent=isDemo?'Prueba de alarma':'Hora de tu pastilla'
+  $('noticeName').textContent=isDemo?'Así se verá el aviso.':item.time+' · '+item.name
+  $('noticeStatus').textContent=audio?.state==='running'?'':'El aviso está visible. El navegador todavía no habilitó el sonido.'
+  $('taken').hidden=isDemo
+  $('quiet').textContent=isDemo?'Cerrar':'Recordarme en 10 minutos'
+  $('notice').showModal()
+  let n=0
+  cue(item,isDemo,n++)
+  clearInterval(ringing)
+  ringing=setInterval(()=>cue(item,isDemo,n++),3500)
+}
+function nextAlert(){
+  if($('notice').open||!queue.length)return
+  const id=queue.shift()
+  const item=list.find(item=>item.id===id)
+  if(item && item.taken!==today())showAlert(item)
+}
+$('notice').addEventListener('close',()=>{
+  clearInterval(ringing)
+  try {speechSynthesis.cancel()} catch {}
+  if(current&&!demo&&current.taken!==today()){current.snooze=Date.now()+600000;save()}
+  current=null
+  nextAlert()
+})
+$('quiet').onclick=()=>$('notice').close()
+$('taken').onclick=()=>{const warning=!demo&&current?markTaken(current):null;$('notice').close();showLow(warning)}
+$('test').onclick=async()=>{
+  if(NATIVE){await nativeTest();return}
+  keepAwake()
+  try {if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()} catch {}
+  try {
+    const Audio=window.AudioContext||window.webkitAudioContext
+    audio ||= new Audio()
+    await audio.resume()
+  } catch {}
+  if(!$('notice').open)showAlert(null,true)
+}
+let lock=null
+async function keepAwake(){
+  try {
+    if('wakeLock' in navigator && !lock && document.visibilityState==='visible'){
+      lock=await navigator.wakeLock.request('screen')
+      lock.addEventListener('release',()=>{lock=null;updateStatus()})
+      updateStatus()
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){keepAwake();try{audio?.resume()}catch{};tick();render()}
+})
+document.addEventListener('pointerdown',keepAwake)
+async function unlockAudio(){
+  try {
+    const A=window.AudioContext||window.webkitAudioContext
+    audio ||= new A()
+    await audio.resume()
+  } catch {}
+  updateStatus()
+}
+document.addEventListener('pointerdown',unlockAudio)
+let lastStatus=''
+function updateStatus(){
+  if(NATIVE){
+    const t=nativeNote||nativeState
+    if(t===lastStatus)return
+    lastStatus=t
+    $('status').textContent=t
+    $('status').className=t.startsWith('⏰')?'hint':'hint late'
+    return
+  }
+  const snd=audio?.state==='running', awake=!!lock
+  const text=(snd?'🔔 Sonido listo':'⚠ Tocá la pantalla para activar el sonido')+' · '+(awake?'🔆 pantalla se mantiene encendida':'⚠ la pantalla se puede apagar y entonces no suena')
+  if(text===lastStatus)return
+  lastStatus=text
+  $('status').textContent=text
+  $('status').className=snd&&awake?'hint':'hint late'
+}
+
+$('contactOpen').onclick=()=>{
+  $('contactName').value=contact?.name??''
+  $('contactPhone').value=contact?.shown??''
+  $('contactStatus').textContent=''
+  $('contactRemove').hidden=!contact
+  $('contactDialog').showModal()
+}
+$('contactCancel').onclick=()=>$('contactDialog').close()
+$('contactSave').onclick=()=>{
+  const phone=waPhone($('contactPhone').value)
+  if(!phone){$('contactStatus').textContent='Revisá el número: código de área y número, sin 0 ni 15. Ej.: 11 2345 6789.';return}
+  contact={name:$('contactName').value.trim(),phone,shown:$('contactPhone').value.trim()}
+  try {localStorage.setItem(contactKey,JSON.stringify(contact))} catch {}
+  $('contactDialog').close()
+  render()
+}
+$('contactRemove').onclick=()=>{
+  contact=null
+  try {localStorage.removeItem(contactKey)} catch {}
+  $('contactDialog').close()
+  render()
+}
+keepAwake()
+let displayed=today()
+function tick(){
+  updateStatus()
+  const now=new Date(), day=dateKey(now)
+  const hhmm=fmt(now)
+  if($('clock').textContent!==hhmm)$('clock').textContent=hhmm
+  if(displayed!==day){displayed=day;render()}
+  let changed=false
+  for(const item of list){
+    if(item.time<=fmt(now)&&item.alerted!==day&&item.taken!==day){
+      item.alerted=day
+      queue.push(item.id)
+      changed=true
+    }
+    if(item.snooze&&item.taken!==day&&item.snooze<=Date.now()&&current?.id!==item.id&&!queue.includes(item.id)){
+      delete item.snooze
+      queue.push(item.id)
+      changed=true
+    }
+  }
+  if(changed)save()
+  else if(lateSig()!==lastLate)render()
+  nextAlert()
+}
+render()
+if(NATIVE){
+  $('permBtn').hidden=false
+  $('helpOpen').hidden=true
+  $('bottomHint').textContent='Las alarmas las programa el celular y suenan aunque esté bloqueado. Tocá «Probar alarma» y bloqueá el celular para comprobarlo.'
+  $('permBtn').onclick=async()=>{
+    const LN=window.PillNative.LocalNotifications
+    try {await LN.requestPermissions()} catch {}
+    try {const ex=await LN.checkExactNotificationSetting(); if(ex.exact_alarm!=='granted')await LN.changeExactNotificationSetting()} catch {}
+    lastSig=''
+    syncAlarms()
+  }
+  syncAlarms()
+}
+setInterval(tick,1000)
+</script>
+</html>
